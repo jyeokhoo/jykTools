@@ -65,7 +65,7 @@ def getFromNode(sNode, bExcludeMuscle=True, **kwargs):
     dKwargs['shapes'] = kwargs.get('shapes', True)
 
     sShapes = cmds.listRelatives(sNode, **dKwargs)
-    if dKwargs.has_key('f'):
+    if 'f' in dKwargs:
         dKwargs.pop('f', None)
     sShapesFullPath = cmds.listRelatives(sNode, f=True, **dKwargs)
     if sShapes:

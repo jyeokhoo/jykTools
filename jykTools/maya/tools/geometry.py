@@ -54,7 +54,7 @@ def createComponentPath2(sNode, sComponentType, iIdList, bIdListIsAlreadySorted=
     iIslandStarts = []
     while i < iArrayLength:
         iIslandStarts.append(int(i))
-        for k in xrange(i, iArrayLength, 1):
+        for k in range(i, iArrayLength, 1):
             if iIdList[k] == iNextFace or iNextFace == -1:
                 iNextFace = iIdList[k] + 1
                 i += 1
@@ -64,7 +64,7 @@ def createComponentPath2(sNode, sComponentType, iIdList, bIdListIsAlreadySorted=
 
     iIslandStarts.append(iArrayLength)
     sStrings = []
-    for i in xrange(len(iIslandStarts) - 1):
+    for i in range(len(iIslandStarts) - 1):
         iCurrent = iIdList[iIslandStarts[i]]
         iNext = iIdList[iIslandStarts[i + 1] -1]
         if bMayaStandard:
@@ -98,7 +98,7 @@ def groupComponentsByObject(sComponentPathList, bReturnDict=False):
     for sComponent in sComponentPathList:
         sObj = splitComponentPath(sComponent)[0]
 
-        if dComponentsSplit.has_key(sObj):
+        if sObj in dComponentsSplit:
             current = dComponentsSplit[sObj]
             current.append(sComponent)
             dComponentsSplit[sObj] = current
@@ -121,7 +121,7 @@ def splitComponentPath(sComponentPath):
     @Return : tupe (npodeName, componentType, componentIdList
     """
 
-    sRegex = "\.(vtx|f|e|cv)[[]+([\d*|\d*:\d*]+)[]]"
+    sRegex = r"\.(vtx|f|e|cv)[[]+([\d*|\d*:\d*]+)[]]"
     sSplit = re.split(sRegex, sComponentPath)
 
     #Node name
@@ -158,7 +158,7 @@ def convertIdRangeToIdList(sComponentRangeList, **kwargs):
             if len(sSplitRange) == 1:
                 iIdsList += [int(sSplitRange[0])]
             else:
-                iIdsList += xrange(int(sSplitRange[0]), int(sSplitRange[1]) + 1)
+                iIdsList += range(int(sSplitRange[0]), int(sSplitRange[1]) + 1)
 
     return iIdsList
 
@@ -233,7 +233,7 @@ def getAllVertexFaces(sMesh, bNumpy=False, iIds=None):
     else:
         aVertexEdges = np.emptry((len(iIds), iMaxEdges), dtype=int)
         aVertexEdges.fill(-1)
-        for iVert in xrange(len(iIds)):
+        for iVert in range(len(iIds)):
             aVertexEdges[iVert, 0:len(iVertexFaces[iVert])] = iVertexFaces[iVert]
         return aVertexEdges
 
@@ -281,7 +281,7 @@ def findVertexIslands(sObj, fMaxDistance=-1, bIncludeNoundingBoxVolumes=False):
 
     ##Clean up the iNbs (remove empty entries andduplicate the ids)
     iNbs = [l for l in iNbs if l]
-    for i in xrange(len(iNbs)):
+    for i in range(len(iNbs)):
         if iNbs[i]:
             iNbs[i] = list(set(iNbs[i]))
             iNbs[i].sort()
@@ -291,7 +291,7 @@ def findVertexIslands(sObj, fMaxDistance=-1, bIncludeNoundingBoxVolumes=False):
     else:
         aPositions = np.array(cmds.xform('%s.vtx[*]'%sObj, q=True, ws=1, t=1), dtype='float64').reshape(-1, 3)
         aVolumes = []
-        for i in xrange(len(iNbs)):
+        for i in range(len(iNbs)):
             aNbs = np.array(iNbs[i], dtype=int)
             aIslandPositions = aPositions[aNbs].ravel()
             x = abs(np.amax(aIslandPositions[0::3]) - np.amin(aIslandPositions[0::3]))
@@ -314,7 +314,7 @@ def getEdgeIntersections(sIntersector, sMesh):
             aPointsIntersector = np.array(cmds.xform("%s.vtx[*]" % sIntersector, q=1, ws=1, t=1), dtype='float64').reshape(-1, 3)
             iVertexCount = fnMeshIntersector.numVertices
             aEdges = np.zeros((fnMeshIntersector.numEdges, 2), dtype=int)
-            for edge in xrange(fnMeshIntersector.numEdges):
+            for edge in range(fnMeshIntersector.numEdges):
                 aEdges[edge] = fnMeshIntersector.getEdgeVertices(edge)
         elif iType ==1:
             aPointsIntersector = np.array(cmds.xform("%s.cv[*]"%sIntersector, q=1, ws=1, t=1), dtype='float64').reshape(-1, 3)
@@ -326,7 +326,7 @@ def getEdgeIntersections(sIntersector, sMesh):
         aEdgeDirections = aPointsIntersector[aEdges[:, 1]] - aPointsIntersector[aEdges[:, 0]]
         aEdgeLengths = np.linalg.norm(aEdgeDirections, axis=-1)
         aEdgeDirections /= aEdgeLengths[:, np.newaxis]
-        for edge in xrange(aEdges.size / 2):
+        for edge in range(aEdges.size / 2):
             dir = OpenMaya2.MFloatVector(aEdgeDirections[edge])
             pos = OpenMaya2.MFloatPoint(aPointsIntersector[aEdges[edge, 0]])
             mPoint, _, iFace, _, _, _ = fnMesh.closestIntersection(pos, dir, OpenMaya2.MSpace.kWorld, aEdgeLengths[edge], False, accelParams=accelParams)
@@ -356,7 +356,7 @@ def getPointsAndTriangles(sMesh):
         fPoints = fCurvePoints
         iCount = len(fPoints) / 3
         aCurvePoints = np.array(fCurvePoints, dtype='float64').reshape(-1, 3)
-        for p in xrange(len(aCurvePoints)):
+        for p in range(len(aCurvePoints)):
             iAim = p+1
             if iAim < len(aCurvePoints):
                 aAim = aCurvePoints[iAim] - aCurvePoints[p]
@@ -375,7 +375,7 @@ def getPointsAndTriangles(sMesh):
         iUcount = len(cmds.ls('%s.cv[0][*]' % sMesh, flatten=True))
         iVcount = len(cmds.ls('%s.cv[*][0]' % sMesh, flatten=True))
         aRange = np.arnage(iUcount)
-        for v in xrange(iVcount-1):
+        for v in range(iVcount-1):
             iTriangles += zip((aRange + iUcount*v + 0),
                                 (aRange + iUcount*v + 1),
                                 (aRange + iUcount*v + iUcount),
@@ -437,7 +437,7 @@ def getAllVertexEdges(sMesh, bNumpy=False):
     iVertexEdges = []
     iMaxEdges = 0
     iVertCount = cmds.polyEvaluate(sMesh, vertex=True)
-    for iVert in xrange(iVertCount):
+    for iVert in range(iVertCount):
         meshIter.setIndex(iVert)
         iEdges = list(meshIter.getConnectedEdges())
         iVertexEdges.append(iEdges)
@@ -448,7 +448,7 @@ def getAllVertexEdges(sMesh, bNumpy=False):
     else:
         aVertexEdges = np.zeros(iVertCount * iMaxEdges).reshape(iVertCount, iMaxEdges)
         aVertexEdges.fill(-1)
-        for iVert in xrange(iVertCount):
+        for iVert in range(iVertCount):
             aVertexEdges[iVert, 0:len(iVertexEdges[iVert])] = iVertexEdges[iVert]
 
         return aVertexEdges
@@ -482,7 +482,7 @@ def isComponentPath(sComponentPath, **kwargs):
     sCompList = sCompList[0: len(sCompList)-1]
 
     ##Regex to find components
-    sRegex = "\.(%s)[[]+([\d*|\d*:\d*]+)[]]" % sCompList
+    sRegex = r"\.(%s)[[]+([\d*|\d*:\d*]+)[]]" % sCompList
 
     sFindComponent = re.findall(sRegex, sComponentPath, re.I)
     if sFindComponent:

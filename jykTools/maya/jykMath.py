@@ -28,13 +28,16 @@ def getMiddlePointofvector(posA, posB):
 
 
 def getNormalofFace(face):
-    ##locA= "locatorA"
-    ##locB= "locatorB"
-
-    ##get vertices ID
-    posA= cmds.xform('pPlane1.vtx[0]', q=1, t=1, ws=1)
-    posB= cmds.xform('pPlane1.vtx[2]', q=1, t=1, ws=1)
-    posC= cmds.xform('pPlane1.vtx[3]', q=1, t=1, ws=1)
+    '''
+    :param face: a face component path, e.g. 'pPlane1.f[0]'
+    '''
+    ##get the face's first three vertices
+    sVerts = cmds.ls(cmds.polyListComponentConversion(face, ff=True, tv=True), flatten=True)
+    if len(sVerts) < 3:
+        raise ValueError("%s does not resolve to a face with at least 3 vertices" % face)
+    posA= cmds.xform(sVerts[0], q=1, t=1, ws=1)
+    posB= cmds.xform(sVerts[1], q=1, t=1, ws=1)
+    posC= cmds.xform(sVerts[2], q=1, t=1, ws=1)
 
     vecA= OpenMaya.MVector(posA[0],posA[1], posA[2])
     vecB= OpenMaya.MVector(posB[0],posB[1], posB[2])
@@ -262,7 +265,7 @@ class point(object):
             bSuccess = True
 
         ##transform
-        elif isinstance(xPoint, str, unicode):
+        elif isinstance(xPoint, str):
             if common.toList(xPoint):
                 fPos = cmds.xform(xPoint, q=1, ws=bWorldspace, t=1)
                 self.mPoint = OpenMaya.MPoint(self.mPoint.x, self.mPoint.y, self.mPoint.z)
@@ -380,7 +383,7 @@ class vector(object):
             bSuccess = True
 
         ##ransform
-        elif isinstance(xVector, (str, unicode)) is True:
+        elif isinstance(xVector, str) is True:
             if cmds.objExists(xVector):
                 fPos = cmds.xform(xVector, q=1, w=bWorldspace, t=1)
                 self.mVector = OpenMaya.MVector(fPos[0], fPos[1], fPos[2])
@@ -515,7 +518,7 @@ class matrix(object):
             bSuccess = True
 
         ##transform
-        elif isinstance(xMatrix, (str, unicode)) is True:
+        elif isinstance(xMatrix, str) is True:
             if common.toList(xMatrix):
                 xMatrix = list(cmds.xform(xMatrix, ws=bWorldspace, q=1, m=1))
                 OpenMaya.MScriptUtil.createMatrixFromList(xMatrix, self.mMatrix)

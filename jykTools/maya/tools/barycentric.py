@@ -9,32 +9,40 @@ from jykTools.maya.api import apiUtils
 from jykTools.maya.tools import geometry
 from jykTools.maya.plugins import pluginUtils
 
-# reload(apiUtils)
-# reload(geometry)
-pluginUtils.load("closestPoints.mll")
+# getVertexCoordinates() relies on the compiled closestPoints plugin (not included in this repo).
+pluginUtils.load("closestPoints")
 
 
 
 def planeLineIntersection(xPlanePoint, xPlaneNormal, xLineA, xLineB, bSkipIfNotInsidePoints=False):
+    '''
+    Intersects the line through xLineA and xLineB with a plane.
+    :param xPlanePoint: any point on the plane
+    :param xPlaneNormal: the plane's normal (does not need to be normalized)
+    :param bSkipIfNotInsidePoints: if True, return None when the hit lies outside the segment A-B
+    :return: numpy array (x, y, z), or None if the line is parallel to the plane
+    '''
 
-    aPlanePoint = np.array(xPlanePoint)[0:3]
-    aPlaneNormal = np.array(xPlaneNormal)[0:3]
-    aLineA = np.array(xLineA)[0:3]
-    aLineB = np.array(xLineB)[0:3]
+    aPlanePoint = np.array(xPlanePoint, dtype=float)[0:3]
+    aPlaneNormal = np.array(xPlaneNormal, dtype=float)[0:3]
+    aLineA = np.array(xLineA, dtype=float)[0:3]
+    aLineB = np.array(xLineB, dtype=float)[0:3]
 
     aRayStart = aLineA
     aRayDirection = (aLineB - aLineA)
     fLineLength = np.linalg.norm(aRayDirection)
     aRayNormal = aRayDirection / fLineLength
 
-    counter = np.linalg.norm((aPlanePoint * aPlaneNormal) - (aRayStart * aPlaneNormal))
-    denom = np.linalg.norm(aRayNormal * aPlaneNormal)
+    # t = ((P0 - L0) . n) / (d . n)
+    denom = np.dot(aRayNormal, aPlaneNormal)
+    if abs(denom) < 1e-12:
+        return None
 
-    t = counter / denom
+    t = np.dot(aPlanePoint - aRayStart, aPlaneNormal) / denom
     if bSkipIfNotInsidePoints and (t < 0 or t > fLineLength):
         return None
     else:
-        return aRayStart * aRayNormal * t
+        return aRayStart + aRayNormal * t
 
 
 
@@ -191,10 +199,10 @@ def getVertexCoordinates(sSourcesMeshes, sTargetMesh, iTargetIds=None, bMirror=F
         aFaceVertices.fill(-1)
         aFaceIdMapper = np.zeros(xFaceCounts[s], dtype=int)
         aFaceIdMapper[aUsedFaces] = np.arange(iUsedFaces, dtype=int)
-        for i in xrange(iUsedFaces):
+        for i in range(iUsedFaces):
             mSourceIterPoly.setIndex(aUsedFaces[i])
             mFaceVertices = mSourceIterPoly.getVertices()
-            for k in xrange(min(len(mFaceVertices), 4)):
+            for k in range(min(len(mFaceVertices), 4)):
                 aFaceVertices[i, k] = mFaceVertices[k]
 
         ##Make Array that holds all source vertices for each target vertex
@@ -252,7 +260,7 @@ def getBarycentricCoords(aClosests, aSourcePositions, aFaceVertexCounts, iSizeLi
         aEdgeLengths = np.zeros(aSourcePositionsQuad.shape[0]*4, dtype='float64').reshape(-1, 4)
         aEdgeDiffs = np.zeros_like(aSourcePositionsQuad)
         aEdgeNorms = np.zeros_like(aSourcePositionsQuad)
-        for i in xrange(4): ## 4 means all for edges (of all faces at once)
+        for i in range(4): ## 4 means all for edges (of all faces at once)
             aEdgeDiffs[:, i] = aSourcePositionsQuad[:, (i+1)%4] - aSourcePositionsQuad[:, i]
             aEdgeLengths[:, i] = np.sqrt(np.sum(np.square(aEdgeDiffs[:, i]), axis=-1))
             aEdgeNorms[:, i] = aEdgeDiffs[:, i] / aEdgeLengths[:, i].reshape(-1, 1)
@@ -260,7 +268,7 @@ def getBarycentricCoords(aClosests, aSourcePositions, aFaceVertexCounts, iSizeLi
         ##Get the moiddle points that we need for barycentric coordinates on quads, using closest points
 
         aLengthsToLines = np.zeros(aClosests[aQuadVerts].shape[0] * 4).reshape(-1, 4)
-        for i in xrange(4):
+        for i in range(4):
             aDiff = aClosests[aQuadVerts] - aSourcePositionsQuad[:, i]
             aDot = np.sum((aEdgeNorms[:, i] * aDiff), axis=-1)
             ts = aDot / aEdgeLengths[:, i]

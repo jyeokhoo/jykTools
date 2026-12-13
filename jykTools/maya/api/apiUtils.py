@@ -28,7 +28,7 @@ def MObjectName(obj):
     elif isValidMDagPath(obj):
         return obj.partialPathName()
     else:
-        return unicode(obj)
+        return str(obj)
 
 def isValidMObject(mObj):
     if isinstance(mObj, OpenMaya.MObject):
@@ -37,11 +37,13 @@ def isValidMObject(mObj):
     else:
         return False
 
-def isValudMObjectHandle(mObj):
+def isValidMObjectHandle(mObj):
     if isinstance(mObj, OpenMaya.MObjectHandle):
         return mObj.isValid() and mObj.isAlive()
     else:
         return False
+
+isValudMObjectHandle = isValidMObjectHandle  # old misspelled name, kept for existing callers
 
 def isValidMDagPath(mDagPath):
     if isinstance(mDagPath, OpenMaya.MDagPath):
@@ -148,7 +150,7 @@ def getShapes(sTransform, meshOnly=False, fullPath=False):
         else:
             for shp in cmds.listRelatives(sTransform, shapes=1, fullPath=fullPath):
                 if cmds.nodeType(shp) == 'mesh':
-                    if not cmds.getAttr(shp + 'intermediateObject'):
+                    if not cmds.getAttr(shp + '.intermediateObject'):
                         meshShapes.append(shp)
 
     return meshShapes
@@ -177,7 +179,7 @@ def getSelectionType(selection=None):
 
     ##3Test for childrem
     if cmds.listRelatives(componenetSelection[0]):
-        childNode = cmds.listRelatives(componenetSelection[0], fillPath=True)[0]
+        childNode = cmds.listRelatives(componenetSelection[0], fullPath=True)[0]
         if childNode:
             childNode = common.toList(childNode)
             nodeType = _getComponents(childNode)
