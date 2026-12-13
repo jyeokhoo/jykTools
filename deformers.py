@@ -1,12 +1,6 @@
 __author__ = 'Jeremy'
 
-pluginPath = "H:/pipeline/misc/jeremy.yeokhoo/maya/2018-x64/plugins/"
-
-
-
-
 import maya.cmds as cmds
-
 
 from jykTools.maya import common
 
