@@ -7,8 +7,6 @@ import maya.cmds as cmds
 
 from jykTools.maya import common
 
-
-
 sDefaultRotOrder = 'xyz'
 
 def getMiddlePointofvector(posA, posB):
@@ -23,8 +21,6 @@ def getMiddlePointofvector(posA, posB):
 
     result = vecB + (vecA - vecB)/2
     return result.x, result.y, result.z
-
-
 
 
 def getNormalofFace(face):
@@ -82,8 +78,6 @@ def getBarycentricCoords(A, B, C, P):
         return None
 
     return a, b, c
-
-
 
 
 ##########################################################################################################################
