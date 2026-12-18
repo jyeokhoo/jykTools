@@ -1,81 +1,77 @@
-# Tests for intersections between a line segment and a triangle
-#
-# Initially written as a helper method for detecting self intersections
-# by Andy van Straten - 10 Oct 2014
-# Modified by Jeremy Yeo-Khoo 2022
-#
-# Implements Moller Trumbore ray-triangle intersection, limited to the
-# segment between two points.
-#
-# This module has no Maya dependencies, so it can be used and tested
-# outside Maya.
+#__author__ = 'jyeokhoo'
 
-import numpy
+'''
+Line segment and triangle intersection, used for self intersections.
 
-# Relative tolerance. It is scaled by the size of the triangle, so the
-# parallel test behaves the same for tiny and huge geometry.
-EPSILON = 10e-8
+Utilising the Moller-Trumbore ray-triangle intersection algorithm
+(Tomas Moller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection", 1997).
+Based on Andy van Straten's RayTriangleIntersection.py (2014).
+
+No Maya dependencies, can be used outside Maya.
+'''
+
+import numpy as np
 
 
-def pyCross(a, b):
-    # .. because numpy.cross is slow for single 3-vectors
-    x = (a[1] * b[2]) - (a[2] * b[1])
-    y = (a[2] * b[0]) - (a[0] * b[2])
-    z = (a[0] * b[1]) - (a[1] * b[0])
-    return numpy.array([x, y, z])
+fEpsilon = 10e-8
 
 
-def rayTriangleIntersection(orig, p2, vert0, vert1, vert2):
-    # Does the line segment orig -> p2 intersect the triangle vert0, vert1, vert2?
-    #
-    # Returns:
-    #   1 if it does, 0 if it doesn't
 
-    # direction and length of the segment
-    dir = numpy.subtract(p2, orig)
-    seg_length = numpy.linalg.norm(dir)
-    if seg_length == 0.0:
-        return 0
-    dir = dir / seg_length
+def cross(aA, aB):
+    '''
+    Cross product of two 3d vectors. Quicker than np.cross for single vectors.
+    '''
+    return np.array([aA[1]*aB[2] - aA[2]*aB[1],
+                     aA[2]*aB[0] - aA[0]*aB[2],
+                     aA[0]*aB[1] - aA[1]*aB[0]])
 
-    # find vectors for two edges sharing vert0
-    edge1 = numpy.subtract(vert1, vert0)
-    edge2 = numpy.subtract(vert2, vert0)
 
-    # begin calculating determinant - also used to calculate U parameter
-    pvec = pyCross(dir, edge2)
-    det = numpy.dot(edge1, pvec)
 
-    # no one-sided culling: we care about both sides of the triangle.
-    # If the determinant is near zero, the segment is parallel to the plane.
-    tolerance = EPSILON * numpy.linalg.norm(edge1) * numpy.linalg.norm(edge2)
-    if -tolerance < det < tolerance:
-        return 0
+def rayTriangleIntersection(xStart, xEnd, xVert0, xVert1, xVert2):
+    '''
+    Checks if the line segment xStart - xEnd goes through the triangle.
+    :param xStart: start of the line
+    :param xEnd: end of the line
+    :param xVert0, xVert1, xVert2: triangle points
+    :return: True if they intersect
+    '''
+    aStart = np.array(xStart)[0:3]
+    aVert0 = np.array(xVert0)[0:3]
 
-    inv_det = 1.0 / det
+    aDirection = np.array(xEnd)[0:3] - aStart
+    fLineLength = np.linalg.norm(aDirection)
+    if fLineLength == 0.0:
+        return False
+    aDirection = aDirection / fLineLength
 
-    # distance from vert0 to the segment origin
-    tvec = numpy.subtract(orig, vert0)
+    aEdge1 = np.array(xVert1)[0:3] - aVert0
+    aEdge2 = np.array(xVert2)[0:3] - aVert0
 
-    # calculate the u parameter and test bounds
-    u = numpy.dot(tvec, pvec) * inv_det
+    ##Determinant, near 0 means the line is parallel to the triangle.
+    ##Tolerance is scaled to the triangle size so it works for small and big meshes.
+    aP = cross(aDirection, aEdge2)
+    fDet = np.dot(aEdge1, aP)
+    fTolerance = fEpsilon * np.linalg.norm(aEdge1) * np.linalg.norm(aEdge2)
+    if -fTolerance < fDet < fTolerance:
+        return False
+
+    fInvDet = 1.0 / fDet
+    aT = aStart - aVert0
+
+    ##Barycentric u
+    u = np.dot(aT, aP) * fInvDet
     if u < 0.0 or u > 1.0:
-        return 0
+        return False
 
-    # calculate the v parameter and test bounds
-    qvec = pyCross(tvec, edge1)
-    v = numpy.dot(dir, qvec) * inv_det
-    if v < 0.0 or (u + v) > 1.0:
-        return 0
+    ##Barycentric v
+    aQ = cross(aT, aEdge1)
+    v = np.dot(aDirection, aQ) * fInvDet
+    if v < 0.0 or u + v > 1.0:
+        return False
 
-    # t is the distance along the segment to the plane of the triangle.
-    # If it is negative, the segment is heading away from the triangle.
-    t = numpy.dot(edge2, qvec) * inv_det
-    if t < 0.0:
-        return 0
+    ##Distance along the line, has to be within the segment
+    t = np.dot(aEdge2, aQ) * fInvDet
+    if t < 0.0 or t > fLineLength:
+        return False
 
-    # the hit must lie within the segment, not just on the infinite ray
-    if t > seg_length:
-        return 0
-
-    return 1
+    return True
