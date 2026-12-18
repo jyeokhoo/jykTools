@@ -28,7 +28,7 @@ def MObjectName(obj):
     elif isValidMDagPath(obj):
         return obj.partialPathName()
     else:
-        return unicode(obj)
+        return str(obj)
 
 def isValidMObject(mObj):
     if isinstance(mObj, OpenMaya.MObject):

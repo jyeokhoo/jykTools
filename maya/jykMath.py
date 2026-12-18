@@ -67,7 +67,7 @@ def getBarycentricCoords(A, B, C, P):
     ##Compute a
     CP= C - P
     areaPBC= ((B-P)^CP).length()
-    a= areaPBC/areaPBC
+    a= areaPBC/area
     if a < 0.0 or a > 1.0:
         return None
 
@@ -79,7 +79,7 @@ def getBarycentricCoords(A, B, C, P):
 
     ##Compute c
     c= 1.0 - a - b
-    if b < 0.0 or b > 1.0:
+    if c < 0.0 or c > 1.0:
         return None
 
     return a, b, c
