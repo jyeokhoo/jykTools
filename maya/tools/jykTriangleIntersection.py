@@ -21,6 +21,10 @@ Usage:
     ##Selects self intersecting faces
     triIntersect.mollerSelfIntersect()                  #from selection
     triIntersect.mollerSelfIntersect('pSphere1')
+
+    ##bUseKdTree=True uses a kd-tree to find nearby triangles, quicker on dense meshes
+    triIntersect.mollerIntersect('pSphere1', 'pCube1', bUseKdTree=True)
+    triIntersect.mollerSelfIntersect('pSphere1', bUseKdTree=True)
 '''
 
 import numpy as np
@@ -319,6 +323,75 @@ def getMeshBoundingBox(xTriangles):
 ##
 ##
 ##
+### KD TREE
+
+class KdTree(object):
+    '''
+    Simple kd-tree of 3d points, for finding all points within a radius.
+    '''
+    def __init__(self, xPoints, iLeafSize=16):
+        self.aPoints = np.asarray(xPoints, dtype=float).reshape(-1, 3)
+        self.iLeafSize = iLeafSize
+        self.xRoot = self._build(np.arange(len(self.aPoints))) if len(self.aPoints) else None
+
+
+    def _build(self, aIds):
+        ##Leaf, array of point ids
+        if len(aIds) <= self.iLeafSize:
+            return aIds
+
+        ##Split on the axis with the biggest spread
+        aPoints = self.aPoints[aIds]
+        iAxis = int(np.argmax(aPoints.max(axis=0) - aPoints.min(axis=0)))
+        aSorted = aIds[np.argsort(aPoints[:, iAxis])]
+        iMid = len(aSorted) // 2
+        fSplit = self.aPoints[aSorted[iMid], iAxis]
+
+        ##Node, (axis, split value, left <= split, right >= split)
+        return (iAxis, fSplit, self._build(aSorted[:iMid]), self._build(aSorted[iMid:]))
+
+
+    def queryRadius(self, xPoint, fRadius):
+        '''
+        :return: list of point ids within fRadius of xPoint
+        '''
+        aPoint = np.asarray(xPoint, dtype=float)[0:3]
+        iFound = []
+        xStack = [self.xRoot] if self.xRoot is not None else []
+
+        while xStack:
+            xNode = xStack.pop()
+            if isinstance(xNode, np.ndarray):
+                fDists = np.sum((self.aPoints[xNode] - aPoint)**2, axis=1)
+                iFound.extend(xNode[fDists <= fRadius*fRadius].tolist())
+            else:
+                iAxis, fSplit, xLeft, xRight = xNode
+                if aPoint[iAxis] - fRadius <= fSplit:
+                    xStack.append(xLeft)
+                if aPoint[iAxis] + fRadius >= fSplit:
+                    xStack.append(xRight)
+
+        return iFound
+
+
+
+def getTriSpheres(xTriangles):
+    '''
+    Bounding sphere of each triangle, centered on its center point.
+    :return: numpy array of centers, numpy array of radii, biggest radius
+    '''
+    aCenters = np.array([centerPoint(xTri[1]) for xTri in xTriangles]).reshape(-1, 3)
+    fRadii = np.array([max(np.linalg.norm(aPoint - aCenter) for aPoint in xTri[1])
+                       for xTri, aCenter in zip(xTriangles, aCenters)])
+    fMaxRadius = float(fRadii.max()) if len(fRadii) else 0.0
+    return aCenters, fRadii, fMaxRadius
+
+
+
+##########################################################################################################################
+##
+##
+##
 ### MESH
 
 def getDagPath(sMesh):
@@ -393,9 +466,10 @@ def selectFaces(mDagPath, iFaces):
 ##
 ### MESH TO MESH
 
-def selectIntersectingFaces(mDagPathA, mDagPathB):
+def selectIntersectingFaces(mDagPathA, mDagPathB, bUseKdTree=False):
     '''
     Selects the faces on mesh A that intersect any face on mesh B.
+    :param bUseKdTree: only test triangles of mesh B that are close, found with a kd-tree
     :return: sorted list of face ids on mesh A
     '''
     xTrianglesA = getMeshTriangles(mDagPathA)
@@ -405,14 +479,25 @@ def selectIntersectingFaces(mDagPathA, mDagPathB):
     mBBoxesB = [getTriBoundingBox(xTri[1]) for xTri in xTrianglesB]
     mMeshBBoxB = getMeshBoundingBox(xTrianglesB)
 
+    if bUseKdTree:
+        ##Triangles can only touch if their centers are within both bounding sphere radii
+        aCentersA, fRadiiA, fMaxRadiusA = getTriSpheres(xTrianglesA)
+        aCentersB, fRadiiB, fMaxRadiusB = getTriSpheres(xTrianglesB)
+        oTreeB = KdTree(aCentersB)
+
     iHitFaces = set()
     for i, xTriA in enumerate(xTrianglesA):
         ##Face already found or triangle not near mesh B
         if xTriA[0] in iHitFaces or not mBBoxesA[i].intersects(mMeshBBoxB):
             continue
 
-        for j, xTriB in enumerate(xTrianglesB):
-            if mBBoxesA[i].intersects(mBBoxesB[j]) and testIntersection([xTriA[1], xTriB[1]]):
+        if bUseKdTree:
+            iCandidates = sorted(oTreeB.queryRadius(aCentersA[i], fRadiiA[i] + fMaxRadiusB))
+        else:
+            iCandidates = range(len(xTrianglesB))
+
+        for j in iCandidates:
+            if mBBoxesA[i].intersects(mBBoxesB[j]) and testIntersection([xTriA[1], xTrianglesB[j][1]]):
                 iHitFaces.add(xTriA[0])
                 break
 
@@ -422,16 +507,17 @@ def selectIntersectingFaces(mDagPathA, mDagPathB):
 
 
 
-def mollerIntersect(sMeshA=None, sMeshB=None):
+def mollerIntersect(sMeshA=None, sMeshB=None, bUseKdTree=False):
     '''
     Selects the faces on sMeshA that intersect sMeshB. Uses the selection if no meshes are given.
+    :param bUseKdTree: use a kd-tree to find nearby triangles, quicker on dense meshes
     '''
     if sMeshA is None:
         mDagPathA, mDagPathB = getSelectedDagPaths(2)
     else:
         mDagPathA, mDagPathB = getDagPath(sMeshA), getDagPath(sMeshB)
 
-    return selectIntersectingFaces(mDagPathA, mDagPathB)
+    return selectIntersectingFaces(mDagPathA, mDagPathB, bUseKdTree=bUseKdTree)
 
 
 
@@ -456,19 +542,30 @@ def splitSharedTri(xTri, iSharedVert):
 
 
 
-def selectSelfIntersectingFaces(mDagPath):
+def selectSelfIntersectingFaces(mDagPath, bUseKdTree=False):
     '''
     Selects the faces of a mesh that intersect any other face on the same mesh.
+    :param bUseKdTree: only test triangles that are close, found with a kd-tree
     :return: sorted list of face ids
     '''
     xTriangles = getMeshTriangles(mDagPath)
     mBBoxes = [getTriBoundingBox(xTri[1]) for xTri in xTriangles]
     iTriCount = len(xTriangles)
 
+    if bUseKdTree:
+        aCenters, fRadii, fMaxRadius = getTriSpheres(xTriangles)
+        oTree = KdTree(aCenters)
+
     for i in range(iTriCount):
         xTriA = xTriangles[i]
 
-        for j in range(i + 1, iTriCount):
+        if bUseKdTree:
+            ##Only triangles after this one, same as the regular loop
+            iCandidates = sorted(j for j in oTree.queryRadius(aCenters[i], fRadii[i] + fMaxRadius) if j > i)
+        else:
+            iCandidates = range(i + 1, iTriCount)
+
+        for j in iCandidates:
             xTriB = xTriangles[j]
 
             ##Same face, or too far apart
@@ -504,9 +601,10 @@ def selectSelfIntersectingFaces(mDagPath):
 
 
 
-def mollerSelfIntersect(sMesh=None):
+def mollerSelfIntersect(sMesh=None, bUseKdTree=False):
     '''
     Selects the self intersecting faces of sMesh. Uses the selection if no mesh is given.
+    :param bUseKdTree: use a kd-tree to find nearby triangles, quicker on dense meshes
     '''
     mDagPath = getSelectedDagPaths(1)[0] if sMesh is None else getDagPath(sMesh)
-    return selectSelfIntersectingFaces(mDagPath)
+    return selectSelfIntersectingFaces(mDagPath, bUseKdTree=bUseKdTree)
