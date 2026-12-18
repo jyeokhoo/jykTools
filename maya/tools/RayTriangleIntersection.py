@@ -1,72 +1,80 @@
-# Tests for intersections between a line and a triangle
+# Tests for intersections between a line segment and a triangle
 #
 # Initially written as a helper method for detecting self intersections
 # by Andy van Straten - 10 Oct 2014
 #
-# Implements Moller Trumbore ray-triangle intersection. 
+# Implements Moller Trumbore ray-triangle intersection, limited to the
+# segment between two points.
+#
+# This module has no Maya dependencies, so it can be used and tested
+# outside Maya.
 
 import numpy
-import math
-import maya.cmds as mc
-import maya.OpenMaya as om
-import TriangleTriangleIntersection as tti
 
-def rayTriangleIntersection( orig, p2, vert0, vert1, vert2 ):
+# Relative tolerance. It is scaled by the size of the triangle, so the
+# parallel test behaves the same for tiny and huge geometry.
+EPSILON = 10e-8
 
-    
-    EPSILON = 10e-8
-    
-    # find vectors for two edges sharing vert0    
-    edge1 = numpy.subtract( vert0, vert1 )
-    edge2 = numpy.subtract( vert0, vert2 )
+
+def pyCross(a, b):
+    # .. because numpy.cross is slow for single 3-vectors
+    x = (a[1] * b[2]) - (a[2] * b[1])
+    y = (a[2] * b[0]) - (a[0] * b[2])
+    z = (a[0] * b[1]) - (a[1] * b[0])
+    return numpy.array([x, y, z])
+
+
+def rayTriangleIntersection(orig, p2, vert0, vert1, vert2):
+    # Does the line segment orig -> p2 intersect the triangle vert0, vert1, vert2?
+    #
+    # Returns:
+    #   1 if it does, 0 if it doesn't
+
+    # direction and length of the segment
+    dir = numpy.subtract(p2, orig)
+    seg_length = numpy.linalg.norm(dir)
+    if seg_length == 0.0:
+        return 0
+    dir = dir / seg_length
+
+    # find vectors for two edges sharing vert0
+    edge1 = numpy.subtract(vert1, vert0)
+    edge2 = numpy.subtract(vert2, vert0)
 
     # begin calculating determinant - also used to calculate U parameter
-    dir = numpy.subtract( orig, p2 )
-    dir_length = numpy.linalg.norm( dir )
-    dir = numpy.divide( dir, dir_length )
-    pvec = tti.pyCross( dir, edge2 )
-    
-    det = numpy.dot( edge1, pvec )
-    
-    # ignore the author's one sided triangle cull, we don' care about that. 
-    # check if the point lies on the triangle
-    if det > (EPSILON*-1) and det < EPSILON:
-        # we're parallel with the plane, no intersection
-        return 0
-        
-    inv_det = 1.0/det
-    # calculate distance from vert0 to ray origin
-    tvec = numpy.subtract( vert0, orig )    
+    pvec = pyCross(dir, edge2)
+    det = numpy.dot(edge1, pvec)
 
-    # calc u parameter and test bounds
+    # no one-sided culling: we care about both sides of the triangle.
+    # If the determinant is near zero, the segment is parallel to the plane.
+    tolerance = EPSILON * numpy.linalg.norm(edge1) * numpy.linalg.norm(edge2)
+    if -tolerance < det < tolerance:
+        return 0
+
+    inv_det = 1.0 / det
+
+    # distance from vert0 to the segment origin
+    tvec = numpy.subtract(orig, vert0)
+
+    # calculate the u parameter and test bounds
     u = numpy.dot(tvec, pvec) * inv_det
-    # print 'inv_det', inv_det
-    if (u < 0.0) or (u > 1.0):
-        #print 'outside u param'
+    if u < 0.0 or u > 1.0:
         return 0
 
-    qvec = tti.pyCross( tvec, edge1 )
-    v = numpy.dot( dir, qvec ) * inv_det
-    if (v < 0.0) or (v +u) > 1.0:
-        #print 'outside v param'
+    # calculate the v parameter and test bounds
+    qvec = pyCross(tvec, edge1)
+    v = numpy.dot(dir, qvec) * inv_det
+    if v < 0.0 or (u + v) > 1.0:
         return 0
 
-    # calculate t, the distance. I'm assuming.
-    t = numpy.dot( edge2, qvec ) * inv_det
-    #if the distance is negative, the ray is heading away from 
-    # the plane, no intersection.
-    if t < 0:  
-        return 0; 
-    
-    # this is my code
-    # need to check if the distance between points is less
-    # than the distance between the origin and intersection. 
-    # This allows for the line segment, rather than just the ray. 
-    p1p2_vec = numpy.subtract( orig, p2 )
-    p1p2_vec_length = numpy.linalg.norm( p1p2_vec )
-    
-    if t > p1p2_vec_length:
+    # t is the distance along the segment to the plane of the triangle.
+    # If it is negative, the segment is heading away from the triangle.
+    t = numpy.dot(edge2, qvec) * inv_det
+    if t < 0.0:
         return 0
-    
+
+    # the hit must lie within the segment, not just on the infinite ray
+    if t > seg_length:
+        return 0
+
     return 1
-    
