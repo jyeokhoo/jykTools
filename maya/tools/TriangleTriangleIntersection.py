@@ -337,7 +337,8 @@ def edge_edge_test( v_0, p_0, p_1, a_x, a_y, i0, i1 ):
         if f>0:
             if e>=0 and e<=f:
                 return 1
-            elif e<=0 and e>=f: 
+        else:
+            if e<=0 and e>=f:
                 return 1
     
     return 0
