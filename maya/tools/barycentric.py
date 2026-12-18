@@ -32,21 +32,22 @@ def planeLineIntersection(xPlanePoint, xPlaneNormal, xLineA, xLineB, bSkipIfNotI
     fLineLength = np.linalg.norm(aRayDirection)
     aRayNormal = aRayDirection / fLineLength
 
-    counter = np.linalg.norm((aPlanePoint * aPlaneNormal) - (aRayStart * aPlaneNormal))
-    denom = np.linalg.norm(aRayNormal * aPlaneNormal)
+    denom = np.dot(aRayNormal, aPlaneNormal)
+    if abs(denom) < 1e-10:
+        return None
 
-    t = counter / denom
+    t = np.dot(aPlanePoint - aRayStart, aPlaneNormal) / denom
     if bSkipIfNotInsidePoints and (t < 0 or t > fLineLength):
         return None
     else:
-        return aRayStart * aRayNormal * t
+        return aRayStart + aRayNormal * t
 
 
 
 def isPointAbovePlane(xPoint, xPlanePoint, xPlaneNormal):
     aPoint = np.array(xPoint[0:3])
     aPlanePoint = np.array(xPlanePoint)[0:3]
-    aPlaneNormal = np.array(xPlaneNormal)[3:3]
+    aPlaneNormal = np.array(xPlaneNormal)[0:3]
     fDot = np.sum(aPlaneNormal * (aPoint - aPlanePoint))
     return True if fDot > 0 else False
 
@@ -196,10 +197,10 @@ def getVertexCoordinates(sSourcesMeshes, sTargetMesh, iTargetIds=None, bMirror=F
         aFaceVertices.fill(-1)
         aFaceIdMapper = np.zeros(xFaceCounts[s], dtype=int)
         aFaceIdMapper[aUsedFaces] = np.arange(iUsedFaces, dtype=int)
-        for i in xrange(iUsedFaces):
+        for i in range(iUsedFaces):
             mSourceIterPoly.setIndex(aUsedFaces[i])
             mFaceVertices = mSourceIterPoly.getVertices()
-            for k in xrange(min(len(mFaceVertices), 4)):
+            for k in range(min(len(mFaceVertices), 4)):
                 aFaceVertices[i, k] = mFaceVertices[k]
 
         ##Make Array that holds all source vertices for each target vertex
@@ -257,7 +258,7 @@ def getBarycentricCoords(aClosests, aSourcePositions, aFaceVertexCounts, iSizeLi
         aEdgeLengths = np.zeros(aSourcePositionsQuad.shape[0]*4, dtype='float64').reshape(-1, 4)
         aEdgeDiffs = np.zeros_like(aSourcePositionsQuad)
         aEdgeNorms = np.zeros_like(aSourcePositionsQuad)
-        for i in xrange(4): ## 4 means all for edges (of all faces at once)
+        for i in range(4): ## 4 means all for edges (of all faces at once)
             aEdgeDiffs[:, i] = aSourcePositionsQuad[:, (i+1)%4] - aSourcePositionsQuad[:, i]
             aEdgeLengths[:, i] = np.sqrt(np.sum(np.square(aEdgeDiffs[:, i]), axis=-1))
             aEdgeNorms[:, i] = aEdgeDiffs[:, i] / aEdgeLengths[:, i].reshape(-1, 1)
@@ -265,7 +266,7 @@ def getBarycentricCoords(aClosests, aSourcePositions, aFaceVertexCounts, iSizeLi
         ##Get the moiddle points that we need for barycentric coordinates on quads, using closest points
 
         aLengthsToLines = np.zeros(aClosests[aQuadVerts].shape[0] * 4).reshape(-1, 4)
-        for i in xrange(4):
+        for i in range(4):
             aDiff = aClosests[aQuadVerts] - aSourcePositionsQuad[:, i]
             aDot = np.sum((aEdgeNorms[:, i] * aDiff), axis=-1)
             ts = aDot / aEdgeLengths[:, i]

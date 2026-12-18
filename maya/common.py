@@ -30,9 +30,7 @@ def getParent(sNode, **kwargs):
     '''
     Returns the parent transform of a node, or None if it has no parent.
     '''
-    sParent = cmds.listRelatives(sNode, parent=True, **kwargs)
-    # if sParent:
-    #     sParent = sParent[0]
+    sParents = cmds.listRelatives(sNode, parent=True, **kwargs)
 
     return sParents[0] if sParents else None
 

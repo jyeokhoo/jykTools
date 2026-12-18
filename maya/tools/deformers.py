@@ -3,6 +3,7 @@ __author__ = 'Jeremy'
 import maya.cmds as cmds
 
 from jykTools.maya import common
+from jykTools.maya.plugins import pluginUtils
 
 def getDeformersFromShape(sShape, sFilterList=None, bDeformerNamesOnly=False):
     '''
@@ -69,13 +70,9 @@ def getDeformersAfterInHistory(sDeformer, sIgnoreTypes=[]):
 def setupKdWrap(driverMesh, drivenMesh):
 
     ##Installing plugin
-    if not cmds.pluginInfo('kdWrap.mll', loaded=1, q=1):
-        try:
-            sKdPluginPath = "%skdWrap.mll" % pluginPath
-            cmds.loadPlugin(sKdPluginPath)
-        except:
-            cmds.error("Error, kdWrap does not exisit")
-            return False
+    if not pluginUtils.load('kdWrap'):
+        cmds.warning("Error, kdWrap does not exist")
+        return False
 
 
     ##Applying defomer
