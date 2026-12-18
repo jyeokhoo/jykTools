@@ -2,6 +2,7 @@
 #
 # Initially written as a helper method for detecting self intersections
 # by Andy van Straten - 10 Oct 2014
+# Modified by Jeremy Yeo-Khoo 2022
 #
 # Implements Moller Trumbore ray-triangle intersection, limited to the
 # segment between two points.

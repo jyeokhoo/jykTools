@@ -1,7 +1,7 @@
-# Python implementation of Tomas Moller's triangle-triangle intersection algorithm
+# Utilising Tomas Moller's triangle-triangle intersection algorithm
 # for intersections between objects.
-# Python implementation of the Moller Trumbore ray-triangle intersection for
-# self intersections of polygons sharing a vertex.
+# Utilising Moller Trumbore ray-triangle intersection for
+# self intersections of polygons.
 #
 # Requires Python 3 (Maya 2022+).
 
@@ -14,17 +14,11 @@
 
 # ---------- USAGE ------------------------ #
 
-# Make sure jyk_triangleIntersection.py and RayTriangleIntersection.py are
-# in your scripts directory (or on your PYTHONPATH).
-#
-# Triangle positions are read in world space, so transforms do NOT need
-# to be frozen.
-
 # --  For intersections between objects: -- #
 #
 # Select two meshes, then run:
 #
-#    import jyk_triangleIntersection as jti
+#    import jykTriangleIntersection as jti
 #    jti.mollerIntersect()
 #
 # or pass the meshes in directly:
@@ -37,7 +31,7 @@
 #
 # Select a mesh, then run:
 #
-#    import jyk_triangleIntersection as jti
+#    import jykTriangleIntersection as jti
 #    jti.mollerSelfIntersect()
 #
 # or:
